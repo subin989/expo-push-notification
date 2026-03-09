@@ -70,6 +70,15 @@ This file lives in your project and is committed to your repo.
 
 ---
 
+### `google-services.json` — Required for build only
+- Download from **Firebase Console → Project Settings → General tab → scroll down to "Your Apps" → click your Android app → Download google-services.json**
+- Place it in your **project root**
+- EAS uses it internally during the build process
+- You do **not** write any Firebase code — it's just needed for the Android build to work
+- ⚠️ This file should start with `"project_info": {` — if it starts with `"type": "service_account"` you have downloaded the **wrong file**
+
+---
+
 ### Service Account JSON (Firebase Private Key) — One-time setup only
 - Download from **Firebase Console → Project Settings → Service Accounts tab → Generate new private key**
 - Used **only once** during `eas credentials` setup — upload it via terminal under **FCM V1**
