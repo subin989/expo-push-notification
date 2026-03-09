@@ -1,98 +1,176 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useNotification } from "@/context/NotificationContext";
+import * as Clipboard from "expo-clipboard";
+import * as Notifications from "expo-notifications";
+import { useState } from "react";
+import {
+  Image,
+  Platform,
+  Pressable,
+  StatusBar,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+function getNotificationImage(
+  notification: Notifications.Notification,
+): string | undefined {
+  // iOS: image is in _richContent
+  const data = notification.request.content.data as
+    | Record<string, any>
+    | undefined;
+  const iosImage = data?._richContent?.image;
+  if (iosImage) return iosImage;
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
-
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
-  );
+  // Android: image is in the remote message notification payload
+  const trigger = notification.request.trigger as {
+    remoteMessage?: { notification?: { imageUrl?: string } };
+  };
+  return trigger?.remoteMessage?.notification?.imageUrl;
 }
 
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
+export default function HomeScreen() {
+  const { notification, expoPushToken, devicePushToken, error } =
+    useNotification();
+  const [copied, setCopied] = useState(false);
+
+  const copyToken = async () => {
+    if (!expoPushToken) return;
+    await Clipboard.setStringAsync(expoPushToken);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const copyDeviceToken = async () => {
+    if (!devicePushToken) return;
+    await Clipboard.setStringAsync(devicePushToken);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  if (error) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 20,
+        }}
+      >
+        <SafeAreaView>
+          <Text style={{ fontSize: 16, color: "#FF3B30" }}>
+            Error: {error.message}
+          </Text>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, padding: 16 }}>
+      <StatusBar barStyle={"dark-content"} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 28, fontWeight: "700" }}>
+          Expo Notifications
+        </Text>
+        <Text
+          style={{
+            fontSize: 15,
+            marginTop: 4,
+          }}
+        >
+          Push token for this device
+        </Text>
+
+        <Pressable
+          onPress={copyToken}
+          style={{
+            marginTop: 20,
+            borderRadius: 12,
+            padding: 16,
+            backgroundColor: "#00000005",
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+            }}
+            selectable
+            numberOfLines={2}
+          >
+            {expoPushToken || "Generating token..."}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              color: copied ? "#34C759" : "#8E8E93",
+              marginTop: 8,
+            }}
+          >
+            {copied ? "Copied!" : "Tap to copy"}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={copyDeviceToken}
+          style={{
+            marginTop: 20,
+            borderRadius: 12,
+            padding: 16,
+            backgroundColor: "#00000005",
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 13,
+              fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+            }}
+          >
+            {devicePushToken || "Generating device token..."}
+          </Text>
+          <Text
+            style={{
+              fontSize: 12,
+              color: copied ? "#34C759" : "#8E8E93",
+              marginTop: 8,
+            }}
+          >
+            {copied ? "Copied!" : "Tap to copy"}
+          </Text>
+        </Pressable>
+
+        {notification && (
+          <View style={{ marginTop: 32 }}>
+            <Text style={{ fontSize: 17, fontWeight: "600", color: "#000" }}>
+              Latest Notification
+            </Text>
+            {notification.request.content.title && (
+              <Text style={{ fontSize: 16, fontWeight: "600", marginTop: 8 }}>
+                {notification.request.content.title}
+              </Text>
+            )}
+            {notification.request.content.body && (
+              <Text style={{ fontSize: 15, color: "#3C3C43", marginTop: 4 }}>
+                {notification.request.content.body}
+              </Text>
+            )}
+            {getNotificationImage(notification) && (
+              <Image
+                source={{ uri: getNotificationImage(notification) }}
+                style={{
+                  width: "100%",
+                  height: 200,
+                  borderRadius: 12,
+                  marginTop: 12,
+                }}
+                resizeMode="cover"
+              />
+            )}
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
